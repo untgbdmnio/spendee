@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:spendee/core/database/database.dart';
+import 'package:spendee/core/service/auth_service.dart';
 import '../../screens/auth/splash_screen.dart';
 import '../../screens/auth/login_screen.dart';
 import '../../screens/auth/register_screen.dart';
@@ -7,6 +9,9 @@ import '../../screens/dashboard/dashboard_screen.dart';
 import '../../screens/dashboard/stats_screen.dart';
 import '../../screens/dashboard/accounts_screen.dart';
 import '../../screens/dashboard/profile_screen.dart';
+
+final database = AppDatabase();
+final authService = AuthService(database);
 
 class AppRouter {
   static CustomTransitionPage _buildPageWithTransition<T>({
@@ -38,7 +43,7 @@ class AppRouter {
         pageBuilder: (context, state) => _buildPageWithTransition(
           context: context,
           state: state,
-          child: const SplashScreen(),
+          child: SplashScreen(authService: authService),
         ),
       ),
       GoRoute(

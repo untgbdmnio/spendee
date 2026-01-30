@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'core/routes/app_router.dart';
 import 'core/themes/app_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const MyApp());
 }
 
