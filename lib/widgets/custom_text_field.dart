@@ -45,7 +45,7 @@ class CustomTextField extends StatelessWidget {
           hintText: hint,
           hintStyle: TextStyle(color: Theme.of(context).hintColor),
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         ),
       ),
     );

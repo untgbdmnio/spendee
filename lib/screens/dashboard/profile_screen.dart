@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -52,7 +53,7 @@ class ProfileScreen extends StatelessWidget {
       trailing: isDestructive ? null : const Icon(Icons.chevron_right_rounded),
       onTap: () {
         if (isDestructive) {
-          Navigator.pushReplacementNamed(context, '/login');
+          context.go('/login');
         }
       },
     );
