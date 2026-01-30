@@ -54,7 +54,7 @@ class HomeTab extends StatelessWidget {
                       gradient: LinearGradient(
                         colors: [
                           Theme.of(context).colorScheme.primary,
-                          const Color(0xFF00BFA6),
+                          const Color(0xFF6B94FF),
                         ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
