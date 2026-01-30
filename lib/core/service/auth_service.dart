@@ -49,4 +49,13 @@ class AuthService {
           ..limit(1))
         .getSingleOrNull();
   }
+
+  Future<User?> getFirstUser() {
+    return (_db.select(_db.users)
+          ..orderBy([
+            (u) => OrderingTerm(expression: u.id, mode: OrderingMode.asc),
+          ])
+          ..limit(1))
+        .getSingleOrNull();
+  }
 }
