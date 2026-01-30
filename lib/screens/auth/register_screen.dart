@@ -1,30 +1,31 @@
 import 'package:flutter/material.dart';
-import '../widgets/custom_text_field.dart';
+import 'package:go_router/go_router.dart';
+import '../../widgets/custom_text_field.dart';
 
-class LoginScreen extends StatelessWidget {
-  const LoginScreen({super.key});
+class RegisterScreen extends StatelessWidget {
+  const RegisterScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: Icon(Icons.arrow_back_ios_new_rounded, color: Theme.of(context).colorScheme.onSurface),
+          onPressed: () => context.pop(),
+        ),
+      ),
+      extendBodyBehindAppBar: true, 
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 60),
-              Hero(
-                tag: 'app_logo',
-                child: Icon(
-                  Icons.savings_rounded,
-                  size: 80,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 10),
               Text(
-                'Welcome Back!',
+                'Create Account',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.bold,
@@ -32,13 +33,18 @@ class LoginScreen extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                'Sign in to your Spendee account',
+                'Join Spendee and start saving!',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                   color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7),
                 ),
               ),
-              const SizedBox(height: 50),
+              const SizedBox(height: 40),
+              const CustomTextField(
+                hint: 'Full Name',
+                icon: Icons.person_outline,
+              ),
+              const SizedBox(height: 20),
               const CustomTextField(
                 hint: 'Email Address',
                 icon: Icons.email_outlined,
@@ -50,24 +56,10 @@ class LoginScreen extends StatelessWidget {
                 icon: Icons.lock_outline,
                 isPassword: true,
               ),
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () {},
-                  child: Text(
-                    'Forgot Password?',
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 30),
+              const SizedBox(height: 40),
               ElevatedButton(
                 onPressed: () {
-                  Navigator.pushReplacementNamed(context, '/dashboard');
+                   context.go('/dashboard');
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Theme.of(context).colorScheme.primary,
@@ -80,7 +72,7 @@ class LoginScreen extends StatelessWidget {
                   shadowColor: Theme.of(context).colorScheme.primary.withOpacity(0.4),
                 ),
                 child: const Text(
-                  'LOG IN',
+                  'SIGN UP',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -92,16 +84,16 @@ class LoginScreen extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                   Text(
-                    "Don't have an account? ",
+                  Text(
+                    "Already have an account? ",
                     style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7)),
                   ),
                   GestureDetector(
                     onTap: () {
-                       Navigator.pushNamed(context, '/register');
+                       context.pop();
                     },
                     child: Text(
-                      'Sign Up',
+                      'Log In',
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.bold,
