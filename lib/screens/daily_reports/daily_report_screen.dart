@@ -24,7 +24,9 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
 
   Future<void> _loadDailyReport() async {
     setState(() => _isLoading = true);
-    final data = await DatabaseService.transaction.getTransactionsByDate(_selectedDate);
+    final data = await DatabaseService.transaction.getTransactionsByDate(
+      _selectedDate,
+    );
     setState(() {
       _transactions = data;
       _isLoading = false;
@@ -71,10 +73,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
     double netValue = totalIncome - totalExpense;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Daily Report'),
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text('Daily Report'), elevation: 0),
       body: Column(
         children: [
           _buildDateSelector(),
@@ -86,14 +85,21 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
                     child: CustomScrollView(
                       slivers: [
                         SliverToBoxAdapter(
-                          child: _buildSummaryCard(totalIncome, totalExpense, netValue),
+                          child: _buildSummaryCard(
+                            totalIncome,
+                            totalExpense,
+                            netValue,
+                          ),
                         ),
                         const SliverPadding(
                           padding: EdgeInsets.fromLTRB(24, 24, 24, 12),
                           sliver: SliverToBoxAdapter(
                             child: Text(
                               'Transactions',
-                              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ),
@@ -103,18 +109,22 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
                                 child: _buildEmptyState(),
                               )
                             : SliverPadding(
-                                padding: const EdgeInsets.symmetric(horizontal: 24),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 24,
+                                ),
                                 sliver: SliverList(
-                                  delegate: SliverChildBuilderDelegate(
-                                    (context, index) {
-                                      final transaction = _transactions[index];
-                                      return _buildTransactionItem(transaction);
-                                    },
-                                    childCount: _transactions.length,
-                                  ),
+                                  delegate: SliverChildBuilderDelegate((
+                                    context,
+                                    index,
+                                  ) {
+                                    final transaction = _transactions[index];
+                                    return _buildTransactionItem(transaction);
+                                  }, childCount: _transactions.length),
                                 ),
                               ),
-                        const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+                        const SliverPadding(
+                          padding: EdgeInsets.only(bottom: 24),
+                        ),
                       ],
                     ),
                   ),
@@ -149,8 +159,16 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
                   const Icon(Icons.calendar_today_outlined, size: 18),
                   const SizedBox(width: 8),
                   Text(
-                    isToday ? 'Today' : DateFormatter.format(_selectedDate, pattern: 'EEEE, dd MMM yyyy'),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                    isToday
+                        ? 'Today'
+                        : DateFormatter.format(
+                            _selectedDate,
+                            pattern: 'EEEE, dd MMM yyyy',
+                          ),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
                   ),
                 ],
               ),
@@ -191,7 +209,10 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
         children: [
           Text(
             'Daily Net Balance',
-            style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 14),
+            style: TextStyle(
+              color: Colors.white.withOpacity(0.8),
+              fontSize: 14,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
@@ -206,7 +227,11 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
           Row(
             children: [
               _buildSummaryItem('Income', income, Icons.arrow_downward),
-              Container(width: 1, height: 40, color: Colors.white.withOpacity(0.2)),
+              Container(
+                width: 1,
+                height: 40,
+                color: Colors.white.withOpacity(0.2),
+              ),
               _buildSummaryItem('Expense', expense, Icons.arrow_upward),
             ],
           ),
@@ -226,14 +251,21 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
               const SizedBox(width: 4),
               Text(
                 label,
-                style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 12),
+                style: TextStyle(
+                  color: Colors.white.withOpacity(0.8),
+                  fontSize: 12,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
             CurrencyFormat.convertToIdr(amount, 0),
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
           ),
         ],
       ),
@@ -241,36 +273,51 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
   }
 
   Widget _buildTransactionItem(TransactionWithCategory transaction) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.grey.withOpacity(0.1)),
+        border: Border.all(color: Colors.grey.withOpacity(0.08)),
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.all(12),
-        leading: CircleAvatar(
-          backgroundColor: !transaction.transaction.isExpense
-              ? Colors.green.withOpacity(0.1)
-              : Colors.red.withOpacity(0.1),
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: (!transaction.transaction.isExpense ? Colors.green : Colors.red)
+                .withOpacity(0.08),
+            borderRadius: BorderRadius.circular(10),
+          ),
           child: Icon(
-            !transaction.transaction.isExpense ? Icons.arrow_downward : Icons.arrow_upward,
-            color: !transaction.transaction.isExpense ? Colors.green : Colors.red,
-            size: 20,
+            !transaction.transaction.isExpense
+                ? Icons.arrow_downward_rounded
+                : Icons.arrow_upward_rounded,
+            color: !transaction.transaction.isExpense
+                ? Colors.green
+                : Colors.red,
+            size: 18,
           ),
         ),
         title: Text(
           transaction.transaction.title,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-        subtitle: Text(transaction.category.name),
+        subtitle: Text(
+          transaction.category.name,
+          style: const TextStyle(fontSize: 11),
+        ),
         trailing: Text(
           '${!transaction.transaction.isExpense ? '+' : '-'}${CurrencyFormat.convertToIdr(transaction.transaction.amount, 0)}',
           style: TextStyle(
-            color: !transaction.transaction.isExpense ? Colors.green : Colors.red,
+            color: !transaction.transaction.isExpense
+                ? Colors.green
+                : Colors.red,
             fontWeight: FontWeight.bold,
-            fontSize: 16,
+            fontSize: 13,
           ),
         ),
       ),
@@ -282,7 +329,11 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.event_busy_outlined, size: 64, color: Colors.grey.withOpacity(0.5)),
+          Icon(
+            Icons.event_busy_outlined,
+            size: 64,
+            color: Colors.grey.withOpacity(0.5),
+          ),
           const SizedBox(height: 16),
           Text(
             'No transactions for this day',

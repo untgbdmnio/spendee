@@ -62,7 +62,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         onRefresh: _refreshTransactions,
       ),
       const AccountsScreen(),
-      const StatsScreen(),
+      StatsScreen(
+        transactions: _transactions,
+        onRefresh: _refreshTransactions,
+      ),
       const ProfileScreen(),
     ];
 
