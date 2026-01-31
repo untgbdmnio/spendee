@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spendee/core/database/database.dart';
 import 'package:spendee/core/service/database_service.dart';
+import 'package:spendee/core/service/transaction_service.dart';
 import 'package:spendee/utils/formatters.dart';
 import '../../../widgets/custom_app_bar.dart';
 
 class HomeTab extends StatefulWidget {
-  final List<Transaction> transactions;
+  final List<TransactionWithCategory> transactions;
 
   const HomeTab({super.key, required this.transactions});
 
@@ -39,27 +40,27 @@ class _HomeTabState extends State<HomeTab> {
 
     // Filter transactions for today only for the list
     final todayTransactions = widget.transactions.where((t) {
-      return t.date.isAfter(today.subtract(const Duration(seconds: 1))) &&
-          t.date.isBefore(tomorrow);
+      return t.transaction.date.isAfter(today.subtract(const Duration(seconds: 1))) &&
+          t.transaction.date.isBefore(tomorrow);
     }).toList();
 
     // Sort today's transactions locally based on _isDescending
-    final sortedTodayTransactions = List<Transaction>.from(todayTransactions)
+    final sortedTodayTransactions = List<TransactionWithCategory>.from(todayTransactions)
       ..sort(
         (a, b) =>
-            _isDescending ? b.date.compareTo(a.date) : a.date.compareTo(b.date),
+            _isDescending ? b.transaction.date.compareTo(a.transaction.date) : a.transaction.date.compareTo(b.transaction.date),
       );
 
     double totalBalance = widget.transactions.fold(
       0.0,
-      (sum, item) => !item.isExpense ? sum + item.amount : sum - item.amount,
+      (sum, item) => item.transaction.isExpense ? sum - item.transaction.amount : sum + item.transaction.amount,
     );
     double totalIncome = widget.transactions
-        .where((i) => !i.isExpense)
-        .fold(0.0, (sum, item) => sum + item.amount);
+        .where((i) => !i.transaction.isExpense)
+        .fold(0.0, (sum, item) => sum + item.transaction.amount);
     double totalExpense = widget.transactions
-        .where((i) => i.isExpense)
-        .fold(0.0, (sum, item) => sum + item.amount);
+        .where((i) => i.transaction.isExpense)
+        .fold(0.0, (sum, item) => sum + item.transaction.amount);
 
     return SafeArea(
       child: FutureBuilder<User?>(
@@ -243,29 +244,29 @@ class _HomeTabState extends State<HomeTab> {
                         final transaction = sortedTodayTransactions[index];
                         return ListTile(
                           leading: CircleAvatar(
-                            backgroundColor: !transaction.isExpense
+                            backgroundColor: !transaction.transaction.isExpense
                                 ? Colors.green.withOpacity(0.1)
                                 : Colors.red.withOpacity(0.1),
                             child: Icon(
-                              !transaction.isExpense
+                              !transaction.transaction.isExpense
                                   ? Icons.arrow_downward
                                   : Icons.arrow_upward,
-                              color: !transaction.isExpense
+                              color: !transaction.transaction.isExpense
                                   ? Colors.green
                                   : Colors.red,
                             ),
                           ),
-                          title: Text(transaction.title),
+                          title: Text(transaction.transaction.title),
                           subtitle: Text(
-                            DateFormatter.format(
-                              transaction.date,
-                              pattern: "E, dd MMM yyyy ' | ' HH:mm",
-                            ),
+                            '${transaction.category.name} | ${DateFormatter.format(
+                              transaction.transaction.date,
+                              pattern: "HH:mm",
+                            )}',
                           ),
                           trailing: Text(
-                            '${!transaction.isExpense ? '+' : '-'}${CurrencyFormat.convertToIdr(transaction.amount, 0)}',
+                            '${!transaction.transaction.isExpense ? '+' : '-'}${CurrencyFormat.convertToIdr(transaction.transaction.amount, 0)}',
                             style: TextStyle(
-                              color: !transaction.isExpense
+                              color: !transaction.transaction.isExpense
                                   ? Colors.green
                                   : Colors.red,
                               fontWeight: FontWeight.bold,

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:spendee/core/database/database.dart';
 import 'package:spendee/core/service/database_service.dart';
+import 'package:spendee/core/service/transaction_service.dart';
 import 'package:spendee/utils/formatters.dart';
 
 class AnalysisScreen extends StatefulWidget {
@@ -11,7 +11,7 @@ class AnalysisScreen extends StatefulWidget {
 }
 
 class _AnalysisScreenState extends State<AnalysisScreen> {
-  List<Transaction> _transactions = [];
+  List<TransactionWithCategory> _transactions = [];
   bool _isLoading = true;
   String _selectedPeriod = 'This Month';
 
@@ -50,7 +50,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       _transactions = data
           .where(
             (t) =>
-                t.date.isAfter(startDate.subtract(const Duration(seconds: 1))),
+                t.transaction.date.isAfter(startDate.subtract(const Duration(seconds: 1))),
           )
           .toList();
       _isLoading = false;
@@ -60,16 +60,16 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   @override
   Widget build(BuildContext context) {
     double totalIncome = _transactions
-        .where((t) => !t.isExpense)
-        .fold(0.0, (sum, t) => sum + t.amount);
+        .where((t) => !t.transaction.isExpense)
+        .fold(0.0, (sum, t) => sum + t.transaction.amount);
     double totalExpense = _transactions
-        .where((t) => t.isExpense)
-        .fold(0.0, (sum, t) => sum + t.amount);
+        .where((t) => t.transaction.isExpense)
+        .fold(0.0, (sum, t) => sum + t.transaction.amount);
 
     // Calculate category breakdown
     Map<String, double> categoryMap = {};
-    for (var t in _transactions.where((t) => t.isExpense)) {
-      categoryMap[t.category] = (categoryMap[t.category] ?? 0.0) + t.amount;
+    for (var t in _transactions.where((t) => t.transaction.isExpense)) {
+      categoryMap[t.category.name] = (categoryMap[t.category.name] ?? 0.0) + t.transaction.amount;
     }
 
     var sortedCategories = categoryMap.entries.toList()
@@ -292,6 +292,10 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }
 
   Widget _buildComparisonSection(double income, double expense) {
+    if (income == 0 && expense == 0) return const SizedBox.shrink();
+
+    double maxVal = income > expense ? income : expense;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -314,10 +318,15 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   'Income',
                   income,
                   Colors.green,
-                  income >= expense,
+                  maxVal,
                 ),
                 const SizedBox(width: 20),
-                _buildSimpleBar('Expense', expense, Colors.red, expense > income),
+                _buildSimpleBar(
+                  'Expense', 
+                  expense, 
+                  Colors.red, 
+                  maxVal
+                ),
               ],
             ),
           ),
@@ -330,14 +339,19 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     String label,
     double amount,
     Color color,
-    bool isDominant,
+    double maxAmount,
   ) {
+    double barHeight = maxAmount > 0 ? (amount / maxAmount) * 100 : 0;
+    // Limit min height to 2 if amount > 0 for visibility, but 0 if amount is 0
+    if (amount > 0 && barHeight < 5) barHeight = 5;
+
     return Expanded(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          Container(
-            height: isDominant ? 60 : 35,
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 500),
+            height: barHeight,
             decoration: BoxDecoration(
               color: color.withOpacity(0.8),
               borderRadius: BorderRadius.circular(8),
@@ -348,8 +362,15 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             label,
             style: TextStyle(
               fontSize: 12,
-              fontWeight: isDominant ? FontWeight.bold : FontWeight.normal,
+              fontWeight: amount == maxAmount && amount > 0 ? FontWeight.bold : FontWeight.normal,
               color: color.withOpacity(0.8),
+            ),
+          ),
+          Text(
+            CurrencyFormat.convertToIdr(amount, 0),
+            style: TextStyle(
+              fontSize: 10,
+              color: color.withOpacity(0.6),
             ),
           ),
         ],

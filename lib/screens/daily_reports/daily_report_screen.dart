@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:spendee/core/database/database.dart';
 import 'package:spendee/core/service/database_service.dart';
+import 'package:spendee/core/service/transaction_service.dart';
 import 'package:spendee/utils/formatters.dart';
 
 class DailyReportScreen extends StatefulWidget {
@@ -12,7 +13,7 @@ class DailyReportScreen extends StatefulWidget {
 
 class _DailyReportScreenState extends State<DailyReportScreen> {
   DateTime _selectedDate = DateTime.now();
-  List<Transaction> _transactions = [];
+  List<TransactionWithCategory> _transactions = [];
   bool _isLoading = true;
 
   @override
@@ -62,11 +63,11 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
   @override
   Widget build(BuildContext context) {
     double totalIncome = _transactions
-        .where((t) => !t.isExpense)
-        .fold(0.0, (sum, t) => sum + t.amount);
+        .where((t) => !t.transaction.isExpense)
+        .fold(0.0, (sum, t) => sum + t.transaction.amount);
     double totalExpense = _transactions
-        .where((t) => t.isExpense)
-        .fold(0.0, (sum, t) => sum + t.amount);
+        .where((t) => t.transaction.isExpense)
+        .fold(0.0, (sum, t) => sum + t.transaction.amount);
     double netValue = totalIncome - totalExpense;
 
     return Scaffold(
@@ -239,7 +240,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
     );
   }
 
-  Widget _buildTransactionItem(Transaction transaction) {
+  Widget _buildTransactionItem(TransactionWithCategory transaction) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       elevation: 0,
@@ -250,24 +251,24 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
       child: ListTile(
         contentPadding: const EdgeInsets.all(12),
         leading: CircleAvatar(
-          backgroundColor: !transaction.isExpense
+          backgroundColor: !transaction.transaction.isExpense
               ? Colors.green.withOpacity(0.1)
               : Colors.red.withOpacity(0.1),
           child: Icon(
-            !transaction.isExpense ? Icons.arrow_downward : Icons.arrow_upward,
-            color: !transaction.isExpense ? Colors.green : Colors.red,
+            !transaction.transaction.isExpense ? Icons.arrow_downward : Icons.arrow_upward,
+            color: !transaction.transaction.isExpense ? Colors.green : Colors.red,
             size: 20,
           ),
         ),
         title: Text(
-          transaction.title,
+          transaction.transaction.title,
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-        subtitle: Text(transaction.category),
+        subtitle: Text(transaction.category.name),
         trailing: Text(
-          '${!transaction.isExpense ? '+' : '-'}${CurrencyFormat.convertToIdr(transaction.amount, 0)}',
+          '${!transaction.transaction.isExpense ? '+' : '-'}${CurrencyFormat.convertToIdr(transaction.transaction.amount, 0)}',
           style: TextStyle(
-            color: !transaction.isExpense ? Colors.green : Colors.red,
+            color: !transaction.transaction.isExpense ? Colors.green : Colors.red,
             fontWeight: FontWeight.bold,
             fontSize: 16,
           ),

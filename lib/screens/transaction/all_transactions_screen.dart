@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:spendee/core/database/database.dart';
 import 'package:spendee/core/service/database_service.dart';
+import 'package:spendee/core/service/transaction_service.dart';
 import 'package:spendee/utils/formatters.dart';
 
 class AllTransactionsScreen extends StatefulWidget {
@@ -12,8 +12,8 @@ class AllTransactionsScreen extends StatefulWidget {
 
 class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
   final TextEditingController _searchController = TextEditingController();
-  List<Transaction> _allTransactions = [];
-  List<Transaction> _filteredTransactions = [];
+  List<TransactionWithCategory> _allTransactions = [];
+  List<TransactionWithCategory> _filteredTransactions = [];
   bool _isLoading = true;
   String? _filterType; // 'all', 'income', 'expense'
   DateTimeRange? _dateRange;
@@ -46,21 +46,21 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
     setState(() {
       _filteredTransactions = _allTransactions.where((t) {
         // Title Filter
-        bool titleMatch = t.title.toLowerCase().contains(query);
+        bool titleMatch = t.transaction.title.toLowerCase().contains(query);
 
         // Type Filter
         bool typeMatch = true;
-        if (_filterType == 'income') typeMatch = !t.isExpense;
-        if (_filterType == 'expense') typeMatch = t.isExpense;
+        if (_filterType == 'income') typeMatch = !t.transaction.isExpense;
+        if (_filterType == 'expense') typeMatch = t.transaction.isExpense;
 
         // Date Filter
         bool dateMatch = true;
         if (_dateRange != null) {
           dateMatch =
-              t.date.isAfter(
+              t.transaction.date.isAfter(
                 _dateRange!.start.subtract(const Duration(seconds: 1)),
               ) &&
-              t.date.isBefore(_dateRange!.end.add(const Duration(days: 1)));
+              t.transaction.date.isBefore(_dateRange!.end.add(const Duration(days: 1)));
         }
 
         return titleMatch && typeMatch && dateMatch;
@@ -83,7 +83,7 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
     }
   }
 
-  void _showTransactionDetail(Transaction transaction) {
+  void _showTransactionDetail(TransactionWithCategory transaction) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -128,35 +128,35 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
             _buildDetailItem(
               context,
               'Title',
-              transaction.title,
+              transaction.transaction.title,
               Icons.description_outlined,
             ),
             _buildDetailItem(
               context,
               'Amount',
-              '${transaction.isExpense ? '-' : '+'}${CurrencyFormat.convertToIdr(transaction.amount, 0)}',
+              '${transaction.transaction.isExpense ? '-' : '+'}${CurrencyFormat.convertToIdr(transaction.transaction.amount, 0)}',
               Icons.payments_outlined,
-              valueColor: transaction.isExpense ? Colors.red : Colors.green,
+              valueColor: transaction.transaction.isExpense ? Colors.red : Colors.green,
             ),
             _buildDetailItem(
               context,
               'Type',
-              transaction.isExpense ? 'Expense' : 'Income',
-              transaction.isExpense
+              transaction.transaction.isExpense ? 'Expense' : 'Income',
+              transaction.transaction.isExpense
                   ? Icons.arrow_upward_rounded
                   : Icons.arrow_downward_rounded,
             ),
             _buildDetailItem(
               context,
               'Category',
-              transaction.category,
+              transaction.category.name,
               Icons.category_outlined,
             ),
             _buildDetailItem(
               context,
               'Date',
               DateFormatter.format(
-                transaction.date,
+                transaction.transaction.date,
                 pattern: "EEEE, dd MMMM yyyy",
               ),
               Icons.calendar_today_outlined,
@@ -164,7 +164,7 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
             _buildDetailItem(
               context,
               'Time',
-              DateFormatter.format(transaction.date, pattern: "HH:mm"),
+              DateFormatter.format(transaction.transaction.date, pattern: "HH:mm"),
               Icons.access_time_outlined,
             ),
             const SizedBox(height: 32),
@@ -202,29 +202,29 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                           onTap: () => _showTransactionDetail(transaction),
                           contentPadding: const EdgeInsets.all(12),
                           leading: CircleAvatar(
-                            backgroundColor: !transaction.isExpense
+                            backgroundColor: !transaction.transaction.isExpense
                                 ? Colors.green.withOpacity(0.1)
                                 : Colors.red.withOpacity(0.1),
                             child: Icon(
-                              !transaction.isExpense
+                              !transaction.transaction.isExpense
                                   ? Icons.arrow_downward
                                   : Icons.arrow_upward,
-                              color: !transaction.isExpense
+                              color: !transaction.transaction.isExpense
                                   ? Colors.green
                                   : Colors.red,
                             ),
                           ),
                           title: Text(
-                            transaction.title,
+                            transaction.transaction.title,
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(transaction.category),
+                              Text(transaction.category.name),
                               Text(
                                 DateFormatter.format(
-                                  transaction.date,
+                                  transaction.transaction.date,
                                   pattern: "dd MMM yyyy, HH:mm",
                                 ),
                                 style: TextStyle(
@@ -235,9 +235,9 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                             ],
                           ),
                           trailing: Text(
-                            '${!transaction.isExpense ? '+' : '-'}${CurrencyFormat.convertToIdr(transaction.amount, 0)}',
+                            '${!transaction.transaction.isExpense ? '+' : '-'}${CurrencyFormat.convertToIdr(transaction.transaction.amount, 0)}',
                             style: TextStyle(
-                              color: !transaction.isExpense
+                              color: !transaction.transaction.isExpense
                                   ? Colors.green
                                   : Colors.red,
                               fontWeight: FontWeight.bold,

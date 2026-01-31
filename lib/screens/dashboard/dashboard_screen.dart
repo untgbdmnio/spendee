@@ -20,7 +20,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
   late TransactionService _transactionService;
-  List<Transaction> _transactions = [];
+  List<TransactionWithCategory> _transactions = [];
 
   @override
   void initState() {
@@ -40,12 +40,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
 
-  void _addTransaction(String title, double amount, bool isIncome) {
+  void _addTransaction(String title, double amount, bool isExpense, int categoryId) {
     final newTransaction = TransactionsCompanion(
       title: Value(title),
       amount: Value(amount),
-      category: const Value('General'), // Default category agar tidak error
-      isExpense: Value(!isIncome),
+      categoryId: Value(categoryId),
+      isExpense: Value(isExpense),
       date: Value(DateTime.now()),
     );
 

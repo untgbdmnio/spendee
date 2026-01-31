@@ -9,15 +9,16 @@ import 'package:sqlite3_flutter_libs/sqlite3_flutter_libs.dart';
 
 import 'tables/users.dart';
 import 'tables/transactions.dart';
+import 'tables/categories.dart';
 
 part 'database.g.dart';
 
-@DriftDatabase(tables: [Users, Transactions])
+@DriftDatabase(tables: [Users, Transactions, Categories])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 3; // Bumped version for Transactions-Categories relation
 }
 
 LazyDatabase _openConnection() {
