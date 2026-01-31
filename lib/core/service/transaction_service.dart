@@ -6,25 +6,45 @@ class TransactionService {
 
   TransactionService(this._db);
 
-  // Add transaction (income or expense)
   Future<int> addTransaction(TransactionsCompanion transaction) {
     return _db.into(_db.transactions).insert(transaction);
   }
 
-  // Get all transactions for a user
-  Future<List<Transaction>> getTransactions(int userId) {
-    return (_db.select(_db.transactions)..where((t) => t.userId.equals(userId))).get();
-  }
-
-  // Get transactions by type (income/expense)
-  Future<List<Transaction>> getTransactionsByType(int userId, bool isExpense) {
+  Future<List<Transaction>> getAllTransactions() {
     return (_db.select(_db.transactions)
-          ..where((t) => t.userId.equals(userId) & t.isExpense.equals(isExpense)))
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.date, mode: OrderingMode.desc),
+          ]))
         .get();
   }
 
-  // Delete transaction
+  Future<List<Transaction>> getTodayTransactions() {
+    return getTransactionsByDate(DateTime.now());
+  }
+
+  Future<List<Transaction>> getTransactionsByDate(DateTime date) {
+    final startOfDay = DateTime(date.year, date.month, date.day);
+    final endOfDay = startOfDay.add(const Duration(days: 1));
+
+    return (_db.select(_db.transactions)
+          ..where((t) => t.date.isBetweenValues(startOfDay, endOfDay))
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.date, mode: OrderingMode.desc),
+          ]))
+        .get();
+  }
+
+  Future<List<Transaction>> getTransactionsByType(bool isExpense) {
+    return (_db.select(
+      _db.transactions,
+    )..where((t) => t.isExpense.equals(isExpense))).get();
+  }
+
   Future<int> deleteTransaction(int id) {
     return (_db.delete(_db.transactions)..where((t) => t.id.equals(id))).go();
+  }
+
+  Future<bool> updateTransaction(Transaction transaction) {
+    return _db.update(_db.transactions).replace(transaction);
   }
 }

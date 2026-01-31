@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:spendee/core/service/database_service.dart';
+import 'package:spendee/core/service/transaction_service.dart';
 import '../../core/database/database.dart';
 import '../../widgets/main_navigation_bar.dart';
 import '../../widgets/add_transaction_sheet.dart';
@@ -16,24 +19,38 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
-  
-  final List<Transaction> _transactions = [
-    Transaction(id: 1, userId: 1, title: 'Salary', amount: 2500, category: 'Income', date: DateTime.now(), isExpense: false),
-    Transaction(id: 2, userId: 1, title: 'Grocery Shopping', amount: 120, category: 'Food', date: DateTime.now().subtract(const Duration(hours: 2)), isExpense: true),
-    Transaction(id: 3, userId: 1, title: 'Freelance Project', amount: 500, category: 'Income', date: DateTime.now().subtract(const Duration(days: 1)), isExpense: false),
-  ];
+  late TransactionService _transactionService;
+  List<Transaction> _transactions = [];
+
+  @override
+  void initState() {
+    super.initState();
+    // Gunakan service singleton dari DatabaseService
+    _transactionService = DatabaseService.transaction;
+    _refreshTransactions();
+  }
+
+  Future<void> _refreshTransactions() async {
+    final data = await _transactionService.getAllTransactions();
+    if (mounted) {
+      setState(() {
+        _transactions = data;
+      });
+    }
+  }
+
 
   void _addTransaction(String title, double amount, bool isIncome) {
-    setState(() {
-      _transactions.insert(0, Transaction(
-        id: _transactions.length + 1,
-        userId: 1,
-        title: title,
-        amount: amount,
-        category: isIncome ? 'Income' : 'General',
-        date: DateTime.now(),
-        isExpense: !isIncome,
-      ));
+    final newTransaction = TransactionsCompanion(
+      title: Value(title),
+      amount: Value(amount),
+      category: const Value('General'), // Default category agar tidak error
+      isExpense: Value(!isIncome),
+      date: Value(DateTime.now()),
+    );
+
+    _transactionService.addTransaction(newTransaction).then((_) {
+      _refreshTransactions();
     });
   }
 
