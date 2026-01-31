@@ -1,7 +1,10 @@
+import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:spendee/core/database/database.dart';
 import 'package:spendee/core/service/database_service.dart';
+import 'package:spendee/core/service/transaction_service.dart';
 import 'package:spendee/utils/formatters.dart';
+import 'package:spendee/widgets/add_transaction_sheet.dart';
 
 class AllTransactionsScreen extends StatefulWidget {
   const AllTransactionsScreen({super.key});
@@ -12,8 +15,8 @@ class AllTransactionsScreen extends StatefulWidget {
 
 class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
   final TextEditingController _searchController = TextEditingController();
-  List<Transaction> _allTransactions = [];
-  List<Transaction> _filteredTransactions = [];
+  List<TransactionWithCategory> _allTransactions = [];
+  List<TransactionWithCategory> _filteredTransactions = [];
   bool _isLoading = true;
   String? _filterType; // 'all', 'income', 'expense'
   DateTimeRange? _dateRange;
@@ -46,21 +49,21 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
     setState(() {
       _filteredTransactions = _allTransactions.where((t) {
         // Title Filter
-        bool titleMatch = t.title.toLowerCase().contains(query);
+        bool titleMatch = t.transaction.title.toLowerCase().contains(query);
 
         // Type Filter
         bool typeMatch = true;
-        if (_filterType == 'income') typeMatch = !t.isExpense;
-        if (_filterType == 'expense') typeMatch = t.isExpense;
+        if (_filterType == 'income') typeMatch = !t.transaction.isExpense;
+        if (_filterType == 'expense') typeMatch = t.transaction.isExpense;
 
         // Date Filter
         bool dateMatch = true;
         if (_dateRange != null) {
           dateMatch =
-              t.date.isAfter(
+              t.transaction.date.isAfter(
                 _dateRange!.start.subtract(const Duration(seconds: 1)),
               ) &&
-              t.date.isBefore(_dateRange!.end.add(const Duration(days: 1)));
+              t.transaction.date.isBefore(_dateRange!.end.add(const Duration(days: 1)));
         }
 
         return titleMatch && typeMatch && dateMatch;
@@ -71,8 +74,8 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
   Future<void> _selectDateRange() async {
     final picked = await showDateRangePicker(
       context: context,
-      firstDate: DateTime(2000), // Diperluas ke tahun 2000
-      lastDate: DateTime(2100), // Diperluas ke tahun 2100
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
       initialDateRange: _dateRange,
     );
     if (picked != null) {
@@ -83,7 +86,58 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
     }
   }
 
-  void _showTransactionDetail(Transaction transaction) {
+  void _editTransaction(TransactionWithCategory transactionContent) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => AddTransactionSheet(
+        transaction: transactionContent,
+        onAdd: (title, amount, isExpense, categoryId) {
+          final updatedTransaction = transactionContent.transaction.copyWith(
+            title: title,
+            amount: amount,
+            isExpense: isExpense,
+            categoryId: categoryId,
+          );
+          DatabaseService.transaction.updateTransaction(updatedTransaction).then((_) {
+            if (context.mounted) {
+              Navigator.pop(context); // Close the detail BottomSheet
+              _loadTransactions();
+            }
+          });
+        },
+      ),
+    );
+  }
+
+  void _deleteTransaction(int id) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete Transaction'),
+        content: const Text('Are you sure you want to delete this transaction?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () {
+              DatabaseService.transaction.deleteTransaction(id).then((_) {
+                Navigator.pop(context); // Close dialog
+                Navigator.pop(context); // Close bottom sheet
+                _loadTransactions();
+              });
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showTransactionDetail(TransactionWithCategory transaction) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -91,7 +145,7 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
       builder: (context) => Container(
         decoration: BoxDecoration(
           color: Theme.of(context).scaffoldBackgroundColor,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         ),
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -112,61 +166,40 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
+                const Text(
                   'Transaction Detail',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close),
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => _editTransaction(transaction),
+                      icon: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.edit_rounded, size: 20, color: Colors.blue),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => _deleteTransaction(transaction.transaction.id),
+                      icon: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.delete_rounded, size: 20, color: Colors.red),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
             const SizedBox(height: 24),
-            _buildDetailItem(
-              context,
-              'Title',
-              transaction.title,
-              Icons.description_outlined,
-            ),
-            _buildDetailItem(
-              context,
-              'Amount',
-              '${transaction.isExpense ? '-' : '+'}${CurrencyFormat.convertToIdr(transaction.amount, 0)}',
-              Icons.payments_outlined,
-              valueColor: transaction.isExpense ? Colors.red : Colors.green,
-            ),
-            _buildDetailItem(
-              context,
-              'Type',
-              transaction.isExpense ? 'Expense' : 'Income',
-              transaction.isExpense
-                  ? Icons.arrow_upward_rounded
-                  : Icons.arrow_downward_rounded,
-            ),
-            _buildDetailItem(
-              context,
-              'Category',
-              transaction.category,
-              Icons.category_outlined,
-            ),
-            _buildDetailItem(
-              context,
-              'Date',
-              DateFormatter.format(
-                transaction.date,
-                pattern: "EEEE, dd MMMM yyyy",
-              ),
-              Icons.calendar_today_outlined,
-            ),
-            _buildDetailItem(
-              context,
-              'Time',
-              DateFormatter.format(transaction.date, pattern: "HH:mm"),
-              Icons.access_time_outlined,
-            ),
+            _buildDetailCard(transaction),
             const SizedBox(height: 32),
           ],
         ),
@@ -174,10 +207,74 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
     );
   }
 
+  Widget _buildDetailCard(TransactionWithCategory transaction) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.grey.withOpacity(0.05),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+      ),
+      child: Column(
+        children: [
+          _buildDetailRow('Title', transaction.transaction.title, Icons.description_outlined),
+          const Divider(height: 32),
+          _buildDetailRow(
+            'Amount',
+            '${transaction.transaction.isExpense ? '-' : '+'}${CurrencyFormat.convertToIdr(transaction.transaction.amount, 0)}',
+            Icons.payments_outlined,
+            valueColor: transaction.transaction.isExpense ? Colors.red : Colors.green,
+          ),
+          const Divider(height: 32),
+          _buildDetailRow(
+            'Category',
+            transaction.category.name,
+            Icons.category_outlined,
+          ),
+          const Divider(height: 32),
+          _buildDetailRow(
+            'Date',
+            DateFormatter.format(transaction.transaction.date, pattern: "EEEE, dd MMMM yyyy"),
+            Icons.calendar_today_outlined,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailRow(String label, String value, IconData icon, {Color? valueColor}) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: Colors.grey),
+        const SizedBox(width: 16),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: valueColor,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('All Transactions'), elevation: 0),
+      appBar: AppBar(
+        title: const Text('All Transactions', style: TextStyle(fontWeight: FontWeight.bold)),
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
+      ),
       body: Column(
         children: [
           _buildSearchAndFilter(),
@@ -185,106 +282,99 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _filteredTransactions.isEmpty
-                ? _buildEmptyState()
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    itemCount: _filteredTransactions.length,
-                    itemBuilder: (context, index) {
-                      final transaction = _filteredTransactions[index];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(color: Colors.grey.withOpacity(0.1)),
-                        ),
-                        child: ListTile(
-                          onTap: () => _showTransactionDetail(transaction),
-                          contentPadding: const EdgeInsets.all(12),
-                          leading: CircleAvatar(
-                            backgroundColor: !transaction.isExpense
-                                ? Colors.green.withOpacity(0.1)
-                                : Colors.red.withOpacity(0.1),
-                            child: Icon(
-                              !transaction.isExpense
-                                  ? Icons.arrow_downward
-                                  : Icons.arrow_upward,
-                              color: !transaction.isExpense
-                                  ? Colors.green
-                                  : Colors.red,
-                            ),
-                          ),
-                          title: Text(
-                            transaction.title,
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(transaction.category),
-                              Text(
-                                DateFormatter.format(
-                                  transaction.date,
-                                  pattern: "dd MMM yyyy, HH:mm",
-                                ),
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey.shade600,
-                                ),
-                              ),
-                            ],
-                          ),
-                          trailing: Text(
-                            '${!transaction.isExpense ? '+' : '-'}${CurrencyFormat.convertToIdr(transaction.amount, 0)}',
-                            style: TextStyle(
-                              color: !transaction.isExpense
-                                  ? Colors.green
-                                  : Colors.red,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+                    ? _buildEmptyState()
+                    : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                        itemCount: _filteredTransactions.length,
+                        itemBuilder: (context, index) {
+                          final t = _filteredTransactions[index];
+                          return _buildTransactionItem(t);
+                        },
+                      ),
           ),
         ],
       ),
     );
   }
 
+  Widget _buildTransactionItem(TransactionWithCategory t) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.withOpacity(0.05)),
+      ),
+      child: ListTile(
+        onTap: () => _showTransactionDetail(t),
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: (t.transaction.isExpense ? Colors.red : Colors.green).withOpacity(0.08),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            t.transaction.isExpense ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+            color: t.transaction.isExpense ? Colors.red : Colors.green,
+            size: 18,
+          ),
+        ),
+        title: Text(
+          t.transaction.title,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Row(
+          children: [
+            Text(
+              t.category.name,
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
+            ),
+            const SizedBox(width: 8),
+            Container(width: 3, height: 3, decoration: const BoxDecoration(color: Colors.grey, shape: BoxShape.circle)),
+            const SizedBox(width: 8),
+            Text(
+              DateFormatter.format(t.transaction.date, pattern: "dd MMM"),
+              style: TextStyle(color: Colors.grey.shade400, fontSize: 11),
+            ),
+          ],
+        ),
+        trailing: Text(
+          '${t.transaction.isExpense ? '-' : '+'}${CurrencyFormat.convertToIdr(t.transaction.amount, 0)}',
+          style: TextStyle(
+            color: t.transaction.isExpense ? Colors.red : Colors.green,
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildSearchAndFilter() {
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).appBarTheme.backgroundColor,
-      ),
+      padding: const EdgeInsets.all(20),
       child: Column(
         children: [
           TextField(
             controller: _searchController,
             decoration: InputDecoration(
               hintText: 'Search transactions...',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _searchController.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: () => _searchController.clear(),
-                    )
-                  : null,
+              hintStyle: const TextStyle(color: Colors.grey),
+              prefixIcon: const Icon(Icons.search_rounded, color: Colors.grey),
+              filled: true,
+              fillColor: Colors.grey.withOpacity(0.05),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(16),
                 borderSide: BorderSide.none,
               ),
-              filled: true,
-              fillColor: Theme.of(
-                context,
-              ).colorScheme.surfaceContainerHighest.withOpacity(0.3),
               contentPadding: const EdgeInsets.symmetric(vertical: 0),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
@@ -292,147 +382,65 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      _buildFilterChip('All', null),
-                      const SizedBox(width: 8),
-                      _buildFilterChip('Income', 'income'),
-                      const SizedBox(width: 8),
-                      _buildFilterChip('Expense', 'expense'),
+                      _buildCompactFilter('All', null),
+                      _buildCompactFilter('Income', 'income'),
+                      _buildCompactFilter('Expense', 'expense'),
                     ],
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              _buildDateFilterIcon(),
+              GestureDetector(
+                onTap: _selectDateRange,
+                child: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: _dateRange != null
+                        ? Theme.of(context).primaryColor.withOpacity(0.1)
+                        : Colors.grey.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _dateRange != null
+                          ? Theme.of(context).primaryColor
+                          : Colors.transparent,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.calendar_month_rounded,
+                    size: 20,
+                    color: _dateRange != null ? Theme.of(context).primaryColor : Colors.grey,
+                  ),
+                ),
+              ),
             ],
           ),
-          if (_dateRange != null) ...[
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Chip(
-                label: Text(
-                  '${DateFormatter.format(_dateRange!.start, pattern: 'dd MMM')} - ${DateFormatter.format(_dateRange!.end, pattern: 'dd MMM yyyy')}',
-                  style: const TextStyle(fontSize: 12),
-                ),
-                backgroundColor: Theme.of(
-                  context,
-                ).colorScheme.primaryContainer.withOpacity(0.3),
-                onDeleted: () {
-                  setState(() {
-                    _dateRange = null;
-                    _applyFilters();
-                  });
-                },
-              ),
-            ),
-          ],
         ],
       ),
     );
   }
 
-  Widget _buildFilterChip(String label, String? type) {
-    final isSelected =
-        _filterType == type || (_filterType == null && type == null);
-    return FilterChip(
-      label: Text(label),
-      selected: isSelected,
-      onSelected: (selected) {
-        setState(() => _filterType = type);
+  Widget _buildCompactFilter(String label, String? type) {
+    bool isSelected = _filterType == type;
+    return GestureDetector(
+      onTap: () => setState(() {
+        _filterType = type;
         _applyFilters();
-      },
-      selectedColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-      checkmarkColor: Theme.of(context).colorScheme.primary,
-      labelStyle: TextStyle(
-        color: isSelected
-            ? Theme.of(context).colorScheme.primary
-            : Theme.of(context).colorScheme.onSurface,
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: isSelected
-              ? Theme.of(context).colorScheme.primary
-              : Colors.grey.withOpacity(0.2),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDateFilterIcon() {
-    return InkWell(
-      onTap: _selectDateRange,
-      borderRadius: BorderRadius.circular(12),
+      }),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: _dateRange != null
-              ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
-              : Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerHighest.withOpacity(0.3),
+          color: isSelected ? Theme.of(context).primaryColor : Colors.grey.withOpacity(0.05),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: _dateRange != null
-                ? Theme.of(context).colorScheme.primary
-                : Colors.transparent,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? Colors.white : Colors.grey.shade600,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            fontSize: 13,
           ),
         ),
-        child: Icon(
-          Icons.calendar_month,
-          size: 20,
-          color: _dateRange != null
-              ? Theme.of(context).colorScheme.primary
-              : Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDetailItem(
-    BuildContext context,
-    String label,
-    String value,
-    IconData icon, {
-    Color? valueColor,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary.withOpacity(0.05),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              icon,
-              size: 20,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-          ),
-          const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                label,
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w600,
-                  color: valueColor ?? Theme.of(context).colorScheme.onSurface,
-                ),
-              ),
-            ],
-          ),
-        ],
       ),
     );
   }
@@ -442,26 +450,12 @@ class _AllTransactionsScreenState extends State<AllTransactionsScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.search_off_rounded, size: 80, color: Colors.grey.shade400),
+          Icon(Icons.search_off_rounded, size: 80, color: Colors.grey.shade200),
           const SizedBox(height: 16),
-          Text(
+          const Text(
             'No transactions found',
-            style: TextStyle(color: Colors.grey.shade600, fontSize: 18),
+            style: TextStyle(color: Colors.grey, fontSize: 16, fontWeight: FontWeight.w500),
           ),
-          if (_filterType != null ||
-              _dateRange != null ||
-              _searchController.text.isNotEmpty)
-            TextButton(
-              onPressed: () {
-                setState(() {
-                  _filterType = null;
-                  _dateRange = null;
-                  _searchController.clear();
-                });
-                _applyFilters();
-              },
-              child: const Text('Clear all filters'),
-            ),
         ],
       ),
     );

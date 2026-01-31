@@ -11,6 +11,7 @@ import '../../screens/dashboard/profile_screen.dart';
 import '../../screens/transaction/all_transactions_screen.dart';
 import '../../screens/daily_reports/daily_report_screen.dart';
 import '../../screens/analitics/analysis_screen.dart';
+import '../../screens/category_transaction/category_transaction_screen.dart';
 
 class AppRouter {
   static CustomTransitionPage _buildPageWithTransition<T>({
@@ -124,6 +125,15 @@ class AppRouter {
           context: context,
           state: state,
           child: const AnalysisScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/category-transaction',
+        name: 'category_transaction',
+        pageBuilder: (context, state) => _buildPageWithTransition(
+          context: context,
+          state: state,
+          child: const CategoryTransactionScreen(),
         ),
       ),
     ],

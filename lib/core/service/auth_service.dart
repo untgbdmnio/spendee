@@ -58,4 +58,10 @@ class AuthService {
           ..limit(1))
         .getSingleOrNull();
   }
+
+  Future<bool> updateProfile(UsersCompanion user) {
+    return (_db.update(_db.users)..where((u) => u.id.equals(user.id.value)))
+        .write(user)
+        .then((rows) => rows > 0);
+  }
 }

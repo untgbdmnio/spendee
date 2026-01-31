@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spendee/core/database/database.dart';
 import 'package:spendee/core/service/database_service.dart';
+import 'package:spendee/core/service/transaction_service.dart';
 import 'package:spendee/utils/formatters.dart';
 import '../../../widgets/custom_app_bar.dart';
 
 class HomeTab extends StatefulWidget {
-  final List<Transaction> transactions;
+  final List<TransactionWithCategory> transactions;
+  final VoidCallback? onRefresh;
 
-  const HomeTab({super.key, required this.transactions});
+  const HomeTab({super.key, required this.transactions, this.onRefresh});
 
   @override
   State<HomeTab> createState() => _HomeTabState();
@@ -39,27 +41,27 @@ class _HomeTabState extends State<HomeTab> {
 
     // Filter transactions for today only for the list
     final todayTransactions = widget.transactions.where((t) {
-      return t.date.isAfter(today.subtract(const Duration(seconds: 1))) &&
-          t.date.isBefore(tomorrow);
+      return t.transaction.date.isAfter(today.subtract(const Duration(seconds: 1))) &&
+          t.transaction.date.isBefore(tomorrow);
     }).toList();
 
     // Sort today's transactions locally based on _isDescending
-    final sortedTodayTransactions = List<Transaction>.from(todayTransactions)
+    final sortedTodayTransactions = List<TransactionWithCategory>.from(todayTransactions)
       ..sort(
         (a, b) =>
-            _isDescending ? b.date.compareTo(a.date) : a.date.compareTo(b.date),
+            _isDescending ? b.transaction.date.compareTo(a.transaction.date) : a.transaction.date.compareTo(b.transaction.date),
       );
 
     double totalBalance = widget.transactions.fold(
       0.0,
-      (sum, item) => !item.isExpense ? sum + item.amount : sum - item.amount,
+      (sum, item) => item.transaction.isExpense ? sum - item.transaction.amount : sum + item.transaction.amount,
     );
     double totalIncome = widget.transactions
-        .where((i) => !i.isExpense)
-        .fold(0.0, (sum, item) => sum + item.amount);
+        .where((i) => !i.transaction.isExpense)
+        .fold(0.0, (sum, item) => sum + item.transaction.amount);
     double totalExpense = widget.transactions
-        .where((i) => i.isExpense)
-        .fold(0.0, (sum, item) => sum + item.amount);
+        .where((i) => i.transaction.isExpense)
+        .fold(0.0, (sum, item) => sum + item.transaction.amount);
 
     return SafeArea(
       child: FutureBuilder<User?>(
@@ -192,14 +194,19 @@ class _HomeTabState extends State<HomeTab> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
+                       const Text(
                         "Today's Transactions",
                         style: TextStyle(
-                          fontSize: 20,
+                          fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const Spacer(),
+                      IconButton(
+                        onPressed: widget.onRefresh,
+                        icon: const Icon(Icons.refresh_rounded, size: 20),
+                        tooltip: 'Refresh',
+                      ),
                       IconButton(
                         onPressed: () {
                           setState(() {
@@ -209,7 +216,7 @@ class _HomeTabState extends State<HomeTab> {
                         icon: AnimatedRotation(
                           duration: const Duration(milliseconds: 300),
                           turns: _isDescending ? 0 : 0.5,
-                          child: const Icon(Icons.arrow_upward),
+                          child: const Icon(Icons.swap_vert_rounded, size: 20),
                         ),
                         tooltip: _isDescending
                             ? 'Latest First'
@@ -241,35 +248,48 @@ class _HomeTabState extends State<HomeTab> {
                   : SliverList(
                       delegate: SliverChildBuilderDelegate((context, index) {
                         final transaction = sortedTodayTransactions[index];
-                        return ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: !transaction.isExpense
-                                ? Colors.green.withOpacity(0.1)
-                                : Colors.red.withOpacity(0.1),
-                            child: Icon(
-                              !transaction.isExpense
-                                  ? Icons.arrow_downward
-                                  : Icons.arrow_upward,
-                              color: !transaction.isExpense
-                                  ? Colors.green
-                                  : Colors.red,
-                            ),
+                        return Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).cardColor,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: Colors.grey.withOpacity(0.05)),
                           ),
-                          title: Text(transaction.title),
-                          subtitle: Text(
-                            DateFormatter.format(
-                              transaction.date,
-                              pattern: "E, dd MMM yyyy ' | ' HH:mm",
+                          child: ListTile(
+                            dense: true,
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                            leading: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: (!transaction.transaction.isExpense ? Colors.green : Colors.red).withOpacity(0.08),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Icon(
+                                !transaction.transaction.isExpense ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded,
+                                color: !transaction.transaction.isExpense ? Colors.green : Colors.red,
+                                size: 18,
+                              ),
                             ),
-                          ),
-                          trailing: Text(
-                            '${!transaction.isExpense ? '+' : '-'}${CurrencyFormat.convertToIdr(transaction.amount, 0)}',
-                            style: TextStyle(
-                              color: !transaction.isExpense
-                                  ? Colors.green
-                                  : Colors.red,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
+                            title: Text(
+                              transaction.transaction.title,
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(
+                              '${transaction.category.name} | ${DateFormatter.format(
+                                transaction.transaction.date,
+                                pattern: "HH:mm",
+                              )}',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                            trailing: Text(
+                              '${!transaction.transaction.isExpense ? '+' : '-'}${CurrencyFormat.convertToIdr(transaction.transaction.amount, 0)}',
+                              style: TextStyle(
+                                color: !transaction.transaction.isExpense ? Colors.green : Colors.red,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         );
@@ -286,7 +306,10 @@ class _HomeTabState extends State<HomeTab> {
   Widget _buildQuickLink(
       BuildContext context, String label, IconData icon, String route) {
     return InkWell(
-      onTap: () => context.push(route),
+      onTap: () async {
+        await context.push(route);
+        if (widget.onRefresh != null) widget.onRefresh!();
+      },
       borderRadius: BorderRadius.circular(16),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

@@ -1,6 +1,16 @@
 import 'package:drift/drift.dart';
 import '../database/database.dart';
 
+class TransactionWithCategory {
+  final Transaction transaction;
+  final Category category;
+
+  TransactionWithCategory({
+    required this.transaction,
+    required this.category,
+  });
+}
+
 class TransactionService {
   final AppDatabase _db;
 
@@ -10,34 +20,60 @@ class TransactionService {
     return _db.into(_db.transactions).insert(transaction);
   }
 
-  Future<List<Transaction>> getAllTransactions() {
-    return (_db.select(_db.transactions)
-          ..orderBy([
-            (t) => OrderingTerm(expression: t.date, mode: OrderingMode.desc),
-          ]))
-        .get();
+  Future<List<TransactionWithCategory>> getAllTransactions() async {
+    final query = _db.select(_db.transactions).join([
+      innerJoin(_db.categories, _db.categories.id.equalsExp(_db.transactions.categoryId)),
+    ]);
+
+    query.orderBy([OrderingTerm(expression: _db.transactions.date, mode: OrderingMode.desc)]);
+
+    final rows = await query.get();
+    return rows.map((row) {
+      return TransactionWithCategory(
+        transaction: row.readTable(_db.transactions),
+        category: row.readTable(_db.categories),
+      );
+    }).toList();
   }
 
-  Future<List<Transaction>> getTodayTransactions() {
+  Future<List<TransactionWithCategory>> getTodayTransactions() {
     return getTransactionsByDate(DateTime.now());
   }
 
-  Future<List<Transaction>> getTransactionsByDate(DateTime date) {
+  Future<List<TransactionWithCategory>> getTransactionsByDate(DateTime date) async {
     final startOfDay = DateTime(date.year, date.month, date.day);
     final endOfDay = startOfDay.add(const Duration(days: 1));
 
-    return (_db.select(_db.transactions)
-          ..where((t) => t.date.isBetweenValues(startOfDay, endOfDay))
-          ..orderBy([
-            (t) => OrderingTerm(expression: t.date, mode: OrderingMode.desc),
-          ]))
-        .get();
+    final query = _db.select(_db.transactions).join([
+      innerJoin(_db.categories, _db.categories.id.equalsExp(_db.transactions.categoryId)),
+    ]);
+
+    query.where(_db.transactions.date.isBetweenValues(startOfDay, endOfDay));
+    query.orderBy([OrderingTerm(expression: _db.transactions.date, mode: OrderingMode.desc)]);
+
+    final rows = await query.get();
+    return rows.map((row) {
+      return TransactionWithCategory(
+        transaction: row.readTable(_db.transactions),
+        category: row.readTable(_db.categories),
+      );
+    }).toList();
   }
 
-  Future<List<Transaction>> getTransactionsByType(bool isExpense) {
-    return (_db.select(
-      _db.transactions,
-    )..where((t) => t.isExpense.equals(isExpense))).get();
+  Future<List<TransactionWithCategory>> getTransactionsByType(bool isExpense) async {
+    final query = _db.select(_db.transactions).join([
+      innerJoin(_db.categories, _db.categories.id.equalsExp(_db.transactions.categoryId)),
+    ]);
+
+    query.where(_db.transactions.isExpense.equals(isExpense));
+
+    final rows = await query.get();
+    return rows.map((row) {
+      return TransactionWithCategory(
+        transaction: row.readTable(_db.transactions),
+        category: row.readTable(_db.categories),
+      );
+    }).toList();
   }
 
   Future<int> deleteTransaction(int id) {
