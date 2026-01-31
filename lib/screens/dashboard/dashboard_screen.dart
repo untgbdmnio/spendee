@@ -57,7 +57,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final List<Widget> screens = [
-      HomeTab(transactions: _transactions),
+      HomeTab(
+        transactions: _transactions,
+        onRefresh: _refreshTransactions,
+      ),
       const AccountsScreen(),
       const StatsScreen(),
       const ProfileScreen(),

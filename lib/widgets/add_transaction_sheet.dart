@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:spendee/core/database/database.dart';
 import 'package:spendee/core/service/database_service.dart';
+import 'package:spendee/core/service/transaction_service.dart';
 import 'package:spendee/utils/formatters.dart';
 
 class AddTransactionSheet extends StatefulWidget {
   final Function(String, double, bool, int) onAdd;
-  const AddTransactionSheet({super.key, required this.onAdd});
+  final TransactionWithCategory? transaction;
+  const AddTransactionSheet({super.key, required this.onAdd, this.transaction});
 
   @override
   State<AddTransactionSheet> createState() => _AddTransactionSheetState();
@@ -23,6 +25,13 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
   @override
   void initState() {
     super.initState();
+    if (widget.transaction != null) {
+      _amountController.text = widget.transaction!.transaction.amount
+          .toString();
+      _titleController.text = widget.transaction!.transaction.title;
+      _isExpense = widget.transaction!.transaction.isExpense;
+      _selectedCategory = widget.transaction!.category;
+    }
     _loadCategories();
   }
 
@@ -31,7 +40,14 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
     final cats = await DatabaseService.category.getCategoriesByType(_isExpense);
     setState(() {
       _categories = cats;
-      if (_categories.isNotEmpty) {
+      if (widget.transaction != null &&
+          widget.transaction!.transaction.isExpense == _isExpense) {
+        // Keep the selected category if it's the one from the transaction being edited
+        _selectedCategory = _categories.firstWhere(
+          (c) => c.id == widget.transaction!.category.id,
+          orElse: () => _categories.first,
+        );
+      } else if (_categories.isNotEmpty) {
         _selectedCategory = _categories.first;
       } else {
         _selectedCategory = null;
@@ -104,9 +120,14 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'New Transaction',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                Text(
+                  widget.transaction == null
+                      ? 'New Transaction'
+                      : 'Edit Transaction',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 IconButton(
                   onPressed: () => context.pop(),
@@ -344,9 +365,14 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                   ),
                   elevation: 0,
                 ),
-                child: const Text(
-                  'Confirm Transaction',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                child: Text(
+                  widget.transaction == null
+                      ? 'Confirm Transaction'
+                      : 'Update Transaction',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
