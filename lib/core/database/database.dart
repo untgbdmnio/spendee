@@ -10,15 +10,17 @@ import 'package:sqlite3_flutter_libs/sqlite3_flutter_libs.dart';
 import 'tables/users.dart';
 import 'tables/transactions.dart';
 import 'tables/categories.dart';
+import 'tables/accounts.dart';
+import 'tables/balances.dart';
 
 part 'database.g.dart';
 
-@DriftDatabase(tables: [Users, Transactions, Categories])
+@DriftDatabase(tables: [Users, Transactions, Categories, Accounts, Balances])
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 3; // Bumped version for Transactions-Categories relation
+  int get schemaVersion => 4; // Added Accounts and Balances tables
 }
 
 LazyDatabase _openConnection() {
@@ -36,7 +38,8 @@ LazyDatabase _openConnection() {
     }
 
     // Setup temporary directory untuk sqlite
-    final cacheDir = await sqflite.getDatabasesPath(); // Gunakan folder yang sama untuk temp sementara
+    final cacheDir = await sqflite
+        .getDatabasesPath(); // Gunakan folder yang sama untuk temp sementara
     sqlite3.tempDirectory = cacheDir;
 
     return NativeDatabase.createInBackground(file);
