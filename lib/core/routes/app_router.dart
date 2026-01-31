@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:spendee/core/service/database_service.dart';
 import '../../screens/auth/splash_screen.dart';
 import '../../screens/auth/login_screen.dart';
 import '../../screens/auth/register_screen.dart';
@@ -7,6 +8,9 @@ import '../../screens/dashboard/dashboard_screen.dart';
 import '../../screens/dashboard/stats_screen.dart';
 import '../../screens/dashboard/accounts_screen.dart';
 import '../../screens/dashboard/profile_screen.dart';
+import '../../screens/transaction/all_transactions_screen.dart';
+import '../../screens/daily_reports/daily_report_screen.dart';
+import '../../screens/analitics/analysis_screen.dart';
 
 class AppRouter {
   static CustomTransitionPage _buildPageWithTransition<T>({
@@ -38,7 +42,7 @@ class AppRouter {
         pageBuilder: (context, state) => _buildPageWithTransition(
           context: context,
           state: state,
-          child: const SplashScreen(),
+          child: SplashScreen(authService: DatabaseService.auth),
         ),
       ),
       GoRoute(
@@ -93,6 +97,33 @@ class AppRouter {
           context: context,
           state: state,
           child: const ProfileScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/all-transactions',
+        name: 'all_transactions',
+        pageBuilder: (context, state) => _buildPageWithTransition(
+          context: context,
+          state: state,
+          child: const AllTransactionsScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/daily-report',
+        name: 'daily_report',
+        pageBuilder: (context, state) => _buildPageWithTransition(
+          context: context,
+          state: state,
+          child: const DailyReportScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/analysis',
+        name: 'analysis',
+        pageBuilder: (context, state) => _buildPageWithTransition(
+          context: context,
+          state: state,
+          child: const AnalysisScreen(),
         ),
       ),
     ],

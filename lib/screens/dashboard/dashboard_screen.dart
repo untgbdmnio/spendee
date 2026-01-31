@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../core/models/transaction.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:spendee/core/service/database_service.dart';
+import 'package:spendee/core/service/transaction_service.dart';
+import '../../core/database/database.dart';
 import '../../widgets/main_navigation_bar.dart';
 import '../../widgets/add_transaction_sheet.dart';
 import 'accounts_screen.dart';
@@ -16,21 +19,38 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
-  
-  final List<Transaction> _transactions = [
-    Transaction(title: 'Salary', amount: 2500, isIncome: true, date: DateTime.now()),
-    Transaction(title: 'Grocery Shopping', amount: 120, isIncome: false, date: DateTime.now().subtract(const Duration(hours: 2))),
-    Transaction(title: 'Freelance Project', amount: 500, isIncome: true, date: DateTime.now().subtract(const Duration(days: 1))),
-  ];
+  late TransactionService _transactionService;
+  List<Transaction> _transactions = [];
+
+  @override
+  void initState() {
+    super.initState();
+    // Gunakan service singleton dari DatabaseService
+    _transactionService = DatabaseService.transaction;
+    _refreshTransactions();
+  }
+
+  Future<void> _refreshTransactions() async {
+    final data = await _transactionService.getAllTransactions();
+    if (mounted) {
+      setState(() {
+        _transactions = data;
+      });
+    }
+  }
+
 
   void _addTransaction(String title, double amount, bool isIncome) {
-    setState(() {
-      _transactions.insert(0, Transaction(
-        title: title,
-        amount: amount,
-        isIncome: isIncome,
-        date: DateTime.now(),
-      ));
+    final newTransaction = TransactionsCompanion(
+      title: Value(title),
+      amount: Value(amount),
+      category: const Value('General'), // Default category agar tidak error
+      isExpense: Value(!isIncome),
+      date: Value(DateTime.now()),
+    );
+
+    _transactionService.addTransaction(newTransaction).then((_) {
+      _refreshTransactions();
     });
   }
 

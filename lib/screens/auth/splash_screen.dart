@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:spendee/core/service/auth_service.dart';
 import 'dart:async';
-
 import 'package:spendee/widgets/core/app_logo.dart';
 
 class SplashScreen extends StatefulWidget {
-  const SplashScreen({super.key});
+  final AuthService authService;
+
+  const SplashScreen({super.key, required this.authService});
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -20,15 +22,19 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   void initState() {
     super.initState();
+    _setupAnimations();
+    _startNavigationTimer();
+  }
+
+  void _setupAnimations() {
     _controller = AnimationController(
       duration: const Duration(milliseconds: 1500),
       vsync: this,
     );
 
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeIn));
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeIn),
+    );
 
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.5),
@@ -36,12 +42,26 @@ class _SplashScreenState extends State<SplashScreen>
     ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutBack));
 
     _controller.forward();
+  }
 
-    Timer(const Duration(seconds: 5), () {
+  void _startNavigationTimer() {
+    Timer(const Duration(seconds: 3), () {
       if (mounted) {
-        context.go('/login');
+        _checkLoginStatus();
       }
     });
+  }
+
+  Future<void> _checkLoginStatus() async {
+    final user = await widget.authService.checkSession();
+
+    if (mounted) {
+      if (user != null) {
+        context.go('/dashboard');
+      } else {
+        context.go('/login');
+      }
+    }
   }
 
   @override
@@ -52,54 +72,48 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final primaryColor = Theme.of(context).primaryColor;
+
     return Scaffold(
-      body: Container(
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SlideTransition(
-                position: _slideAnimation,
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: LogoApp(size: 80,),
-                ),
-              ),
-              const SizedBox(height: 30),
-              FadeTransition(
+      backgroundColor: primaryColor, // Tambahkan background warna
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SlideTransition(
+              position: _slideAnimation,
+              child: FadeTransition(
                 opacity: _fadeAnimation,
-                child: Column(
-                  children: [
-                    Text(
-                      'Spendee',
-                      style: TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: 2,
-                        shadows: [
-                          Shadow(
-                            color: Colors.black.withOpacity(0.3),
-                            offset: const Offset(2, 2),
-                            blurRadius: 5,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Master Your Finances',
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: Colors.white.withOpacity(0.8),
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ],
-                ),
+                child: const LogoApp(size: 100), // Tambahkan const jika memungkinkan
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 24),
+            FadeTransition(
+              opacity: _fadeAnimation,
+              child: Column(
+                children: [
+                  const Text(
+                    'Spendee',
+                    style: TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Master Your Finances',
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: Colors.white.withOpacity(0.7),
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -1,152 +1,319 @@
 import 'package:flutter/material.dart';
-import '../../../core/models/transaction.dart';
+import 'package:go_router/go_router.dart';
+import 'package:spendee/core/database/database.dart';
+import 'package:spendee/core/service/database_service.dart';
+import 'package:spendee/utils/formatters.dart';
+import '../../../widgets/custom_app_bar.dart';
 
-class HomeTab extends StatelessWidget {
+class HomeTab extends StatefulWidget {
   final List<Transaction> transactions;
 
   const HomeTab({super.key, required this.transactions});
 
   @override
+  State<HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends State<HomeTab> {
+  bool _isDescending = true;
+
+  String _getGreetings() {
+    final hour = DateTime.now().hour;
+
+    if (hour >= 5 && hour < 12) {
+      return 'Good Morning,'; // 05:00 - 11:59
+    } else if (hour >= 12 && hour < 17) {
+      return 'Good Afternoon,'; // 12:00 - 16:59
+    } else if (hour >= 17 && hour < 21) {
+      return 'Good Evening,'; // 17:00 - 20:59
+    } else {
+      return 'Good Night,'; // 21:00 - 04:59 (Malam larut/Dini hari)
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    double totalBalance = transactions.fold(0.0, (sum, item) => item.isIncome ? sum + item.amount : sum - item.amount);
-    double totalIncome = transactions.where((i) => i.isIncome).fold(0.0, (sum, item) => sum + item.amount);
-    double totalExpense = transactions.where((i) => !i.isIncome).fold(0.0, (sum, item) => sum + item.amount);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final tomorrow = today.add(const Duration(days: 1));
+
+    // Filter transactions for today only for the list
+    final todayTransactions = widget.transactions.where((t) {
+      return t.date.isAfter(today.subtract(const Duration(seconds: 1))) &&
+          t.date.isBefore(tomorrow);
+    }).toList();
+
+    // Sort today's transactions locally based on _isDescending
+    final sortedTodayTransactions = List<Transaction>.from(todayTransactions)
+      ..sort(
+        (a, b) =>
+            _isDescending ? b.date.compareTo(a.date) : a.date.compareTo(b.date),
+      );
+
+    double totalBalance = widget.transactions.fold(
+      0.0,
+      (sum, item) => !item.isExpense ? sum + item.amount : sum - item.amount,
+    );
+    double totalIncome = widget.transactions
+        .where((i) => !i.isExpense)
+        .fold(0.0, (sum, item) => sum + item.amount);
+    double totalExpense = widget.transactions
+        .where((i) => i.isExpense)
+        .fold(0.0, (sum, item) => sum + item.amount);
 
     return SafeArea(
-      child: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Good Morning,',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
-                            ),
-                          ),
-                          Text(
-                            'User',
-                            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
+      child: FutureBuilder<User?>(
+        future: DatabaseService.auth.checkSession(),
+        builder: (context, snapshot) {
+          final user = snapshot.data;
+          final userName = user?.fullName ?? 'User';
+
+          return CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    CustomAppBar(
+                      title: userName,
+                      subtitle: _getGreetings(),
+                      reverseOrder: true,
+                      trailing: CircleAvatar(
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer,
+                        child: Icon(
+                          Icons.person,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ),
-                      CircleAvatar(
-                        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                        child: Icon(Icons.person, color: Theme.of(context).colorScheme.primary),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Theme.of(context).colorScheme.primary,
+                              const Color(0xFF6B94FF),
+                            ],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.primary.withOpacity(0.3),
+                              blurRadius: 20,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Total Balance',
+                              style: TextStyle(
+                                color: Colors.white.withOpacity(0.8),
+                                fontSize: 16,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              CurrencyFormat.convertToIdr(totalBalance, 0),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 32,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                _buildIncomeExpenseInfo(
+                                  Icons.arrow_downward,
+                                  'Income',
+                                  CurrencyFormat.convertToIdr(totalIncome, 0),
+                                ),
+                                _buildIncomeExpenseInfo(
+                                  Icons.arrow_upward,
+                                  'Expense',
+                                  CurrencyFormat.convertToIdr(totalExpense, 0),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                  child: Row(
+                    children: [
+                      _buildQuickLink(
+                        context,
+                        'All Transactions',
+                        Icons.list_alt_rounded,
+                        '/all-transactions',
+                      ),
+                      const SizedBox(width: 12),
+                      _buildQuickLink(
+                        context,
+                        'Daily Report',
+                        Icons.calendar_today_rounded,
+                        '/daily-report',
+                      ),
+                      const SizedBox(width: 12),
+                      _buildQuickLink(
+                        context,
+                        'Analysis',
+                        Icons.analytics_rounded,
+                        '/analysis',
                       ),
                     ],
                   ),
-                  const SizedBox(height: 30),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Theme.of(context).colorScheme.primary,
-                          const Color(0xFF6B94FF),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Total Balance',
-                          style: TextStyle(
-                            color: Colors.white.withOpacity(0.8),
-                            fontSize: 16,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '\$${totalBalance.toStringAsFixed(2)}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 32,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _buildIncomeExpenseInfo(Icons.arrow_downward, 'Income', '\$${totalIncome.toStringAsFixed(0)}'),
-                            _buildIncomeExpenseInfo(Icons.arrow_upward, 'Expense', '\$${totalExpense.toStringAsFixed(0)}'),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            sliver: SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Text(
-                  'Recent Transactions',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                sliver: SliverToBoxAdapter(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        "Today's Transactions",
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        onPressed: () {
+                          setState(() {
+                            _isDescending = !_isDescending;
+                          });
+                        },
+                        icon: AnimatedRotation(
+                          duration: const Duration(milliseconds: 300),
+                          turns: _isDescending ? 0 : 0.5,
+                          child: const Icon(Icons.arrow_upward),
+                        ),
+                        tooltip: _isDescending
+                            ? 'Latest First'
+                            : 'Oldest First',
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
-          ),
-          SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final transaction = transactions[index];
-                return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: transaction.isIncome
-                        ? Colors.green.withOpacity(0.1)
-                        : Colors.red.withOpacity(0.1),
-                    child: Icon(
-                      transaction.isIncome ? Icons.arrow_downward : Icons.arrow_upward,
-                      color: transaction.isIncome ? Colors.green : Colors.red,
+              sortedTodayTransactions.isEmpty
+                  ? SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 40),
+                        child: Column(
+                          children: [
+                            Icon(Icons.receipt_long_outlined,
+                                size: 64, color: Colors.grey.withOpacity(0.5)),
+                            const SizedBox(height: 16),
+                            Text(
+                              "No transactions today",
+                              style: TextStyle(
+                                  color: Colors.grey.withOpacity(0.8),
+                                  fontSize: 16),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final transaction = sortedTodayTransactions[index];
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: !transaction.isExpense
+                                ? Colors.green.withOpacity(0.1)
+                                : Colors.red.withOpacity(0.1),
+                            child: Icon(
+                              !transaction.isExpense
+                                  ? Icons.arrow_downward
+                                  : Icons.arrow_upward,
+                              color: !transaction.isExpense
+                                  ? Colors.green
+                                  : Colors.red,
+                            ),
+                          ),
+                          title: Text(transaction.title),
+                          subtitle: Text(
+                            DateFormatter.format(
+                              transaction.date,
+                              pattern: "E, dd MMM yyyy ' | ' HH:mm",
+                            ),
+                          ),
+                          trailing: Text(
+                            '${!transaction.isExpense ? '+' : '-'}${CurrencyFormat.convertToIdr(transaction.amount, 0)}',
+                            style: TextStyle(
+                              color: !transaction.isExpense
+                                  ? Colors.green
+                                  : Colors.red,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                        );
+                      }, childCount: sortedTodayTransactions.length),
                     ),
-                  ),
-                  title: Text(transaction.title),
-                  subtitle: Text("${transaction.date.day}/${transaction.date.month} ${transaction.date.hour}:${transaction.date.minute}"),
-                  trailing: Text(
-                    '${transaction.isIncome ? '+' : '-'}\$${transaction.amount.toStringAsFixed(0)}',
-                    style: TextStyle(
-                      color: transaction.isIncome ? Colors.green : Colors.red,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                );
-              },
-              childCount: transactions.length,
-            ),
+              const SliverPadding(padding: EdgeInsets.only(bottom: 80)),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildQuickLink(
+      BuildContext context, String label, IconData icon, String route) {
+    return InkWell(
+      onTap: () => context.push(route),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.3),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant.withOpacity(0.5),
           ),
-          const SliverPadding(padding: EdgeInsets.only(bottom: 80)),
-        ],
+        ),
+        child: Row(
+          children: [
+            Icon(
+              icon,
+              size: 20,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -168,11 +335,19 @@ class HomeTab extends StatelessWidget {
           children: [
             Text(
               label,
-              style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 12),
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.7),
+                fontSize: 12,
+              ),
             ),
+            const SizedBox(height: 4),
             Text(
               amount,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
             ),
           ],
         ),
