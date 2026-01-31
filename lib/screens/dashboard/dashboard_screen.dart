@@ -21,6 +21,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int _selectedIndex = 0;
   late TransactionService _transactionService;
   List<TransactionWithCategory> _transactions = [];
+  double _totalBalance = 0.0;
 
   @override
   void initState() {
@@ -32,15 +33,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _refreshTransactions() async {
     final data = await _transactionService.getAllTransactions();
+    final balance = await DatabaseService.balance.calculateTotalBalance();
     if (mounted) {
       setState(() {
         _transactions = data;
+        _totalBalance = balance;
       });
     }
   }
 
-
-  void _addTransaction(String title, double amount, bool isExpense, int categoryId) {
+  void _addTransaction(
+    String title,
+    double amount,
+    bool isExpense,
+    int categoryId,
+  ) {
     final newTransaction = TransactionsCompanion(
       title: Value(title),
       amount: Value(amount),
@@ -59,13 +66,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final List<Widget> screens = [
       HomeTab(
         transactions: _transactions,
+        totalBalance: _totalBalance,
         onRefresh: _refreshTransactions,
       ),
       const AccountsScreen(),
-      StatsScreen(
-        transactions: _transactions,
-        onRefresh: _refreshTransactions,
-      ),
+      StatsScreen(transactions: _transactions, onRefresh: _refreshTransactions),
       const ProfileScreen(),
     ];
 
